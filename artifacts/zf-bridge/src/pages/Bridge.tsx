@@ -75,9 +75,9 @@ export default function Bridge() {
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
 
-  // Contract addresses (configurable)
-  const [adapterAddr, setAdapterAddr] = useState("");
-  const [arbOftAddr, setArbOftAddr] = useState("");
+  // Contract addresses — pre-filled with deployed addresses
+  const [adapterAddr, setAdapterAddr] = useState("0xc346eBc398a0455CB8731120C7c0D29fD7b6C6C7");
+  const [arbOftAddr, setArbOftAddr] = useState("0xc346eBc398a0455CB8731120C7c0D29fD7b6C6C7");
 
   const [amount, setAmount] = useState("");
   const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
@@ -330,7 +330,7 @@ export default function Bridge() {
               <input
                 value={adapterAddr}
                 onChange={e => setAdapterAddr(e.target.value.trim())}
-                placeholder="0x... (deploy with npm run deploy:sepolia)"
+                placeholder="0xc346eBc398a0455CB8731120C7c0D29fD7b6C6C7"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </div>
@@ -342,7 +342,7 @@ export default function Bridge() {
               <input
                 value={arbOftAddr}
                 onChange={e => setArbOftAddr(e.target.value.trim())}
-                placeholder="0x... (deploy with npm run deploy:arb-sepolia)"
+                placeholder="0xc346eBc398a0455CB8731120C7c0D29fD7b6C6C7"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm font-mono focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </div>

@@ -1,0 +1,11 @@
+{
+  "network": "arbitrum-sepolia",
+  "chainId": 421614,
+  "lzEndpointId": 40231,
+  "lzEndpoint": "0x6EDCE65403992e310A62460808c4b910D972f10f",
+  "contractName": "ZFTokenOFT",
+  "contractAddress": "0xc346eBc398a0455CB8731120C7c0D29fD7b6C6C7",
+  "deployer": "0x1f52F548B31c0bF50F888c2e3325898Cc5F4A3c4",
+  "txHash": "0x604823e3176a6d1f8c62d8461c79aefcc8a6e533e97ee634f6f4c2b7dabd6303",
+  "deployedAt": "2026-03-30T07:11:10.897Z"
+}
