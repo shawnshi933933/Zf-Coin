@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "ZF Token Bridge"
+version = "1.0.0"
+id = "artifacts/zf-bridge"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24458
+
+[services.development]
+run = "pnpm --filter @workspace/zf-bridge run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/zf-bridge", "run", "build" ]
+publicDir = "artifacts/zf-bridge/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24458"
+BASE_PATH = "/"
