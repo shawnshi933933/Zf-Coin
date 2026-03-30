@@ -1,0 +1,27 @@
+{
+  "name": "zf-oft",
+  "version": "1.0.0",
+  "description": "ZF Token - OFT Cross-chain Token using LayerZero",
+  "main": "index.js",
+  "scripts": {
+    "compile": "npx hardhat compile",
+    "deploy:sepolia": "npx hardhat run scripts/deploy-sepolia.js --network sepolia",
+    "deploy:arb-sepolia": "npx hardhat run scripts/deploy-arb-sepolia.js --network arbitrum-sepolia",
+    "set-peer": "npx hardhat run scripts/set-peer.js --network sepolia && npx hardhat run scripts/set-peer.js --network arbitrum-sepolia",
+    "verify:sepolia": "npx hardhat verify --network sepolia",
+    "verify:arb-sepolia": "npx hardhat verify --network arbitrum-sepolia"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0"
+  },
+  "dependencies": {
+    "@layerzerolabs/oft-evm": "^2.3.33",
+    "@layerzerolabs/lz-evm-protocol-v2": "^2.3.33",
+    "@openzeppelin/contracts": "^5.1.0",
+    "dotenv": "^16.4.5"
+  }
+}
