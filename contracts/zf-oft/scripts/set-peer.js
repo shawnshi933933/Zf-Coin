@@ -1,34 +1,31 @@
 /**
- * Set Peers — Links ZFToken (Sepolia) <-> ZFTokenPeer (Arbitrum Sepolia)
+ * Set Peers — Links ZFTokenAdapter (Sepolia) <-> ZFTokenOFT (Arbitrum Sepolia)
  *
- * This script must be run on BOTH networks after both contracts are deployed.
- * It calls setPeer() to authorize cross-chain communication between the two OFTs.
+ * Must be run on BOTH networks after both contracts are deployed.
+ * This authorizes cross-chain message passing between the two contracts.
  *
- * Run: npm run set-peer
- * Or individually:
+ * Run on each network:
  *   npx hardhat run scripts/set-peer.js --network sepolia
  *   npx hardhat run scripts/set-peer.js --network arbitrum-sepolia
  *
  * Prerequisites:
- *   - .env file with SEPOLIA_OFT_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS filled in
+ *   .env must have SEPOLIA_ADAPTER_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS
  */
 
 const { ethers } = require("hardhat");
 require("dotenv").config();
 
-// LayerZero Endpoint IDs
 const EID_SEPOLIA = 40161;
 const EID_ARB_SEPOLIA = 40231;
 
-// Minimal ABI for setPeer and peers
 const OFT_ABI = [
   "function setPeer(uint32 _eid, bytes32 _peer) external",
   "function peers(uint32 _eid) external view returns (bytes32)",
   "function owner() external view returns (address)",
 ];
 
-function addressToBytes32(address) {
-  return ethers.zeroPadValue(address, 32);
+function addressToBytes32(addr) {
+  return ethers.zeroPadValue(addr, 32);
 }
 
 async function main() {
@@ -40,96 +37,84 @@ async function main() {
   console.log("=".repeat(60));
   console.log(`Signer: ${signer.address}`);
 
-  const sepoliaAddress = process.env.SEPOLIA_OFT_ADDRESS;
-  const arbSepoliaAddress = process.env.ARB_SEPOLIA_OFT_ADDRESS;
+  const adapterAddress = process.env.SEPOLIA_ADAPTER_ADDRESS;
+  const arbOftAddress = process.env.ARB_SEPOLIA_OFT_ADDRESS;
 
-  if (!sepoliaAddress || !arbSepoliaAddress) {
+  if (!adapterAddress || !arbOftAddress) {
     throw new Error(
-      "Missing env vars! Please set SEPOLIA_OFT_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS in your .env file."
+      "Missing env vars! Set SEPOLIA_ADAPTER_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS in .env"
     );
   }
 
-  console.log(`Sepolia ZFToken:        ${sepoliaAddress}`);
-  console.log(`Arb Sepolia ZFTokenPeer: ${arbSepoliaAddress}`);
+  console.log(`Sepolia Adapter:      ${adapterAddress}`);
+  console.log(`Arb Sepolia OFT:      ${arbOftAddress}`);
   console.log("");
 
   if (network === "sepolia") {
-    // On Sepolia: set peer to Arbitrum Sepolia contract
-    console.log("Setting peer on Sepolia...");
-    console.log(`  This contract:     ${sepoliaAddress} (ZFToken, EID ${EID_SEPOLIA})`);
-    console.log(`  Peer contract:     ${arbSepoliaAddress} (ZFTokenPeer, EID ${EID_ARB_SEPOLIA})`);
+    console.log("Setting peer on Sepolia Adapter...");
+    console.log(`  Adapter:     ${adapterAddress} (EID ${EID_SEPOLIA})`);
+    console.log(`  Peer:        ${arbOftAddress} (EID ${EID_ARB_SEPOLIA})`);
 
-    const zfToken = new ethers.Contract(sepoliaAddress, OFT_ABI, signer);
+    const adapter = new ethers.Contract(adapterAddress, OFT_ABI, signer);
 
-    // Check ownership
-    const owner = await zfToken.owner();
+    const owner = await adapter.owner();
     if (owner.toLowerCase() !== signer.address.toLowerCase()) {
-      throw new Error(`You are not the owner! Owner is ${owner}, signer is ${signer.address}`);
+      throw new Error(`Not the owner! Owner=${owner}, signer=${signer.address}`);
     }
 
-    // Check if peer is already set
-    const existingPeer = await zfToken.peers(EID_ARB_SEPOLIA);
-    const expectedPeer = addressToBytes32(arbSepoliaAddress);
+    const existingPeer = await adapter.peers(EID_ARB_SEPOLIA);
+    const expectedPeer = addressToBytes32(arbOftAddress);
 
     if (existingPeer === expectedPeer) {
-      console.log("✅ Peer is already set correctly on Sepolia!");
+      console.log("✅ Peer already set correctly on Sepolia Adapter!");
     } else {
-      const tx = await zfToken.setPeer(EID_ARB_SEPOLIA, expectedPeer);
-      console.log(`\nTx sent: ${tx.hash}`);
+      const tx = await adapter.setPeer(EID_ARB_SEPOLIA, expectedPeer);
+      console.log(`\nTx: ${tx.hash}`);
       await tx.wait();
-      console.log("✅ Peer set successfully on Sepolia!");
-
-      // Verify
-      const newPeer = await zfToken.peers(EID_ARB_SEPOLIA);
-      console.log(`   Verified peer[${EID_ARB_SEPOLIA}]: ${newPeer}`);
+      console.log("✅ Peer set on Sepolia Adapter!");
+      const newPeer = await adapter.peers(EID_ARB_SEPOLIA);
+      console.log(`   peer[${EID_ARB_SEPOLIA}] = ${newPeer}`);
     }
+
   } else if (network === "arbitrum-sepolia") {
-    // On Arbitrum Sepolia: set peer to Sepolia contract
-    console.log("Setting peer on Arbitrum Sepolia...");
-    console.log(`  This contract:     ${arbSepoliaAddress} (ZFTokenPeer, EID ${EID_ARB_SEPOLIA})`);
-    console.log(`  Peer contract:     ${sepoliaAddress} (ZFToken, EID ${EID_SEPOLIA})`);
+    console.log("Setting peer on Arbitrum Sepolia OFT...");
+    console.log(`  OFT:         ${arbOftAddress} (EID ${EID_ARB_SEPOLIA})`);
+    console.log(`  Peer:        ${adapterAddress} (EID ${EID_SEPOLIA})`);
 
-    const zfTokenPeer = new ethers.Contract(arbSepoliaAddress, OFT_ABI, signer);
+    const oft = new ethers.Contract(arbOftAddress, OFT_ABI, signer);
 
-    // Check ownership
-    const owner = await zfTokenPeer.owner();
+    const owner = await oft.owner();
     if (owner.toLowerCase() !== signer.address.toLowerCase()) {
-      throw new Error(`You are not the owner! Owner is ${owner}, signer is ${signer.address}`);
+      throw new Error(`Not the owner! Owner=${owner}, signer=${signer.address}`);
     }
 
-    // Check if peer is already set
-    const existingPeer = await zfTokenPeer.peers(EID_SEPOLIA);
-    const expectedPeer = addressToBytes32(sepoliaAddress);
+    const existingPeer = await oft.peers(EID_SEPOLIA);
+    const expectedPeer = addressToBytes32(adapterAddress);
 
     if (existingPeer === expectedPeer) {
-      console.log("✅ Peer is already set correctly on Arbitrum Sepolia!");
+      console.log("✅ Peer already set correctly on Arbitrum Sepolia OFT!");
     } else {
-      const tx = await zfTokenPeer.setPeer(EID_SEPOLIA, expectedPeer);
-      console.log(`\nTx sent: ${tx.hash}`);
+      const tx = await oft.setPeer(EID_SEPOLIA, expectedPeer);
+      console.log(`\nTx: ${tx.hash}`);
       await tx.wait();
-      console.log("✅ Peer set successfully on Arbitrum Sepolia!");
-
-      // Verify
-      const newPeer = await zfTokenPeer.peers(EID_SEPOLIA);
-      console.log(`   Verified peer[${EID_SEPOLIA}]: ${newPeer}`);
+      console.log("✅ Peer set on Arbitrum Sepolia OFT!");
+      const newPeer = await oft.peers(EID_SEPOLIA);
+      console.log(`   peer[${EID_SEPOLIA}] = ${newPeer}`);
     }
+
   } else {
-    throw new Error(`Unknown network: ${network}. Use --network sepolia or --network arbitrum-sepolia`);
+    throw new Error(`Unknown network: ${network}`);
   }
 
   console.log("\n=".repeat(60));
-  console.log("  DONE!");
-  console.log("=".repeat(60));
-
   if (network === "sepolia") {
-    console.log("Now run on Arbitrum Sepolia:");
+    console.log("  Now run on Arbitrum Sepolia:");
     console.log("  npx hardhat run scripts/set-peer.js --network arbitrum-sepolia");
   } else {
-    console.log("Both peers are set! Cross-chain bridging is now enabled.");
-    console.log("");
-    console.log("To bridge tokens, use the send() function or run:");
-    console.log("  npx hardhat run scripts/bridge-test.js --network sepolia");
+    console.log("  Both peers set! Bridge is ready.");
+    console.log("  Test bridge: npm run bridge-test");
   }
+  console.log("=".repeat(60));
 }
 
 main()

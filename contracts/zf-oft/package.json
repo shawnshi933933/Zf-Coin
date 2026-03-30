@@ -7,7 +7,9 @@
     "compile": "npx hardhat compile",
     "deploy:sepolia": "npx hardhat run scripts/deploy-sepolia.js --network sepolia",
     "deploy:arb-sepolia": "npx hardhat run scripts/deploy-arb-sepolia.js --network arbitrum-sepolia",
-    "set-peer": "npx hardhat run scripts/set-peer.js --network sepolia && npx hardhat run scripts/set-peer.js --network arbitrum-sepolia",
+    "set-peer:sepolia": "npx hardhat run scripts/set-peer.js --network sepolia",
+    "set-peer:arb": "npx hardhat run scripts/set-peer.js --network arbitrum-sepolia",
+    "bridge-test": "npx hardhat run scripts/bridge-test.js --network sepolia",
     "verify:sepolia": "npx hardhat verify --network sepolia",
     "verify:arb-sepolia": "npx hardhat verify --network arbitrum-sepolia"
   },
@@ -15,15 +17,17 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@nomicfoundation/hardhat-ethers": "^3.0.9",
+    "@nomicfoundation/hardhat-verify": "^2.0.14",
+    "ethers": "^6.16.0",
     "hardhat": "^2.22.0"
   },
   "dependencies": {
-    "@layerzerolabs/oft-evm": "^4.0.1",
-    "@layerzerolabs/lz-evm-protocol-v2": "^3.0.148",
     "@layerzerolabs/lz-evm-messagelib-v2": "^3.0.148",
+    "@layerzerolabs/lz-evm-protocol-v2": "^3.0.148",
     "@layerzerolabs/lz-evm-v1-0.7": "^3.0.148",
     "@layerzerolabs/oapp-evm": "^0.4.1",
+    "@layerzerolabs/oft-evm": "^4.0.1",
     "@openzeppelin/contracts": "^5.1.0",
     "dotenv": "^16.4.5"
   }

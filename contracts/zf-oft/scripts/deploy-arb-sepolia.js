@@ -1,9 +1,8 @@
 /**
- * Deploy ZFTokenPeer on Arbitrum Sepolia (DESTINATION chain)
+ * Deploy ZFTokenOFT on Arbitrum Sepolia (DESTINATION chain)
  *
- * This script deploys the peer ZFTokenPeer contract which:
- * - Has NO initial mint (tokens arrive via LayerZero bridge)
- * - Connects to LayerZero endpoint on Arbitrum Sepolia
+ * This is a standard OFT that mints ZF tokens when they arrive from Sepolia
+ * (via ZFTokenAdapter) and burns them when bridged back.
  *
  * Run: npm run deploy:arb-sepolia
  * Or:  npx hardhat run scripts/deploy-arb-sepolia.js --network arbitrum-sepolia
@@ -13,8 +12,8 @@ const { ethers } = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 
-// LayerZero v2 Endpoint address on Arbitrum Sepolia
-// Source: https://docs.layerzero.network/v2/deployments/testnet
+// LayerZero v2 Endpoint on Arbitrum Sepolia
+// https://docs.layerzero.network/v2/deployments/testnet
 const LZ_ENDPOINT_ARB_SEPOLIA = "0x6EDCE65403992e310A62460808c4b910D972f10f";
 
 // LayerZero Endpoint ID for Arbitrum Sepolia
@@ -24,7 +23,7 @@ async function main() {
   const [deployer] = await ethers.getSigners();
 
   console.log("=".repeat(60));
-  console.log("  ZF Token — Deploying Peer on Arbitrum Sepolia");
+  console.log("  ZF Token — Deploying OFT on Arbitrum Sepolia");
   console.log("=".repeat(60));
   console.log(`Deployer:         ${deployer.address}`);
   console.log(`LZ Endpoint:      ${LZ_ENDPOINT_ARB_SEPOLIA}`);
@@ -35,36 +34,33 @@ async function main() {
   console.log(`Deployer balance: ${ethers.formatEther(balance)} ETH`);
 
   if (balance === 0n) {
-    throw new Error("Deployer has no ETH! Please fund the deployer wallet with Arbitrum Sepolia ETH.");
+    throw new Error("Deployer has no ETH! Fund this wallet with Arbitrum Sepolia ETH first.");
   }
 
-  console.log("\nDeploying ZFTokenPeer...");
+  console.log("\nDeploying ZFTokenOFT...");
 
-  const ZFTokenPeer = await ethers.getContractFactory("ZFTokenPeer");
-  const zfTokenPeer = await ZFTokenPeer.deploy(
+  const ZFTokenOFT = await ethers.getContractFactory("ZFTokenOFT");
+  const zfOFT = await ZFTokenOFT.deploy(
     LZ_ENDPOINT_ARB_SEPOLIA, // LayerZero endpoint
-    deployer.address          // delegate (owner / admin)
+    deployer.address          // delegate (owner)
   );
 
-  await zfTokenPeer.waitForDeployment();
-  const contractAddress = await zfTokenPeer.getAddress();
+  await zfOFT.waitForDeployment();
+  const contractAddress = await zfOFT.getAddress();
 
-  console.log(`\n✅ ZFTokenPeer deployed to: ${contractAddress}`);
+  console.log(`\n✅ ZFTokenOFT deployed to: ${contractAddress}`);
   console.log(`   Network:      Arbitrum Sepolia (chainId: 421614)`);
   console.log(`   LZ EID:       ${EID_ARB_SEPOLIA}`);
-  console.log(`   Tx hash:      ${zfTokenPeer.deploymentTransaction().hash}`);
+  console.log(`   Tx hash:      ${zfOFT.deploymentTransaction().hash}`);
 
-  // Verify token details
-  const name = await zfTokenPeer.name();
-  const symbol = await zfTokenPeer.symbol();
-  const decimals = await zfTokenPeer.decimals();
-  const totalSupply = await zfTokenPeer.totalSupply();
+  const name = await zfOFT.name();
+  const symbol = await zfOFT.symbol();
+  const decimals = await zfOFT.decimals();
 
-  console.log("\n--- Token Details ---");
-  console.log(`   Name:         ${name}`);
+  console.log(`\n   Token name:   ${name}`);
   console.log(`   Symbol:       ${symbol}`);
   console.log(`   Decimals:     ${decimals}`);
-  console.log(`   Total Supply: ${ethers.formatUnits(totalSupply, decimals)} ${symbol} (0 — tokens arrive via bridge)`);
+  console.log(`   Total Supply: 0 (tokens arrive via bridge)`);
 
   // Save deployment info
   const deploymentInfo = {
@@ -72,35 +68,33 @@ async function main() {
     chainId: 421614,
     lzEndpointId: EID_ARB_SEPOLIA,
     lzEndpoint: LZ_ENDPOINT_ARB_SEPOLIA,
-    contractName: "ZFTokenPeer",
+    contractName: "ZFTokenOFT",
     contractAddress: contractAddress,
     deployer: deployer.address,
-    txHash: zfTokenPeer.deploymentTransaction().hash,
+    txHash: zfOFT.deploymentTransaction().hash,
     deployedAt: new Date().toISOString(),
   };
 
   const deploymentsDir = path.join(__dirname, "../deployments");
-  if (!fs.existsSync(deploymentsDir)) {
-    fs.mkdirSync(deploymentsDir, { recursive: true });
-  }
+  if (!fs.existsSync(deploymentsDir)) fs.mkdirSync(deploymentsDir, { recursive: true });
 
   fs.writeFileSync(
     path.join(deploymentsDir, "arb-sepolia.json"),
     JSON.stringify(deploymentInfo, null, 2)
   );
 
-  console.log("\n📄 Deployment info saved to: deployments/arb-sepolia.json");
+  console.log("\n📄 Saved to: deployments/arb-sepolia.json");
 
   console.log("\n=".repeat(60));
   console.log("  NEXT STEPS:");
   console.log("=".repeat(60));
-  console.log("1. Update .env file:");
+  console.log("1. Fill in .env:");
   console.log(`   ARB_SEPOLIA_OFT_ADDRESS=${contractAddress}`);
   console.log("");
   console.log("2. Set peers on both chains:");
   console.log("   npm run set-peer");
   console.log("");
-  console.log("3. (Optional) Verify contract on Arbiscan:");
+  console.log("3. (Optional) Verify on Arbiscan:");
   console.log(`   npx hardhat verify --network arbitrum-sepolia ${contractAddress} \\`);
   console.log(`     "${LZ_ENDPOINT_ARB_SEPOLIA}" "${deployer.address}"`);
   console.log("=".repeat(60));

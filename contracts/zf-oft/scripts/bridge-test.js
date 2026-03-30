@@ -1,126 +1,126 @@
 /**
- * Bridge Test — Send ZF tokens from Sepolia to Arbitrum Sepolia
+ * Bridge Test — Send ZF tokens from Sepolia to Arbitrum Sepolia via OFTAdapter
  *
- * This script demonstrates how to bridge ZF tokens cross-chain using LayerZero.
- * Run AFTER deploying both contracts and setting peers.
+ * Flow:
+ *   1. approve() ZFTokenAdapter to spend your ZF tokens from the ERC20 contract
+ *   2. send() on ZFTokenAdapter — locks tokens on Sepolia
+ *   3. LayerZero delivers message to Arbitrum Sepolia
+ *   4. ZFTokenOFT mints equivalent ZF tokens on Arbitrum Sepolia
  *
- * Run: npx hardhat run scripts/bridge-test.js --network sepolia
- *
- * Prerequisites:
- *   - Both contracts deployed and peers set
- *   - Sender wallet has ZF tokens on Sepolia
- *   - Sender wallet has ETH on Sepolia to pay for the bridge fee
+ * Run: npm run bridge-test
+ * Or:  npx hardhat run scripts/bridge-test.js --network sepolia
  */
 
 const { ethers } = require("hardhat");
 require("dotenv").config();
 
-// LayerZero Endpoint ID for Arbitrum Sepolia (destination)
+// Existing ZF Token ERC20 on Sepolia
+const ZF_TOKEN_ADDRESS = "0x50260c1C071a6451bc80FDaBf1e8c950c4EabF42";
+
 const EID_ARB_SEPOLIA = 40231;
 
-// Minimal OFT ABI for bridging
-const OFT_ABI = [
+// Amount to bridge (edit as needed)
+const AMOUNT_TO_BRIDGE = ethers.parseUnits("100", 18); // 100 ZF
+
+const ERC20_ABI = [
+  "function approve(address spender, uint256 amount) external returns (bool)",
+  "function allowance(address owner, address spender) external view returns (uint256)",
   "function balanceOf(address account) external view returns (uint256)",
-  "function decimals() external view returns (uint8)",
-  "function quoteSend((uint32 dstEid, bytes32 to, uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes composeMsg, bytes oftCmd) sendParam, bool payInLzToken) external view returns ((uint256 nativeFee, uint256 lzTokenFee) msgFee)",
-  "function send((uint32 dstEid, bytes32 to, uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes composeMsg, bytes oftCmd) sendParam, (uint256 nativeFee, uint256 lzTokenFee) fee, address refundAddress) external payable returns ((bytes32 guid, uint64 nonce, (uint256 nativeFee, uint256 lzTokenFee) fee) msgReceipt, (uint256 amountSentLD, uint256 amountReceivedLD) oftReceipt)",
 ];
 
-// Options builder helper (type 1 executor option: gas limit only)
-function buildOptions(gasLimit) {
-  // ExecutorLzReceiveOption: type=1, gas=gasLimit
-  // Encoding: 0x0003 (type 3 = executor options) + 0x0001 (worker ID 1) + option bytes
-  // Option: type=1 (lzReceive), gas limit
-  const TYPE_3 = "0x0003";
-  const WORKER_ID = "01";
-  // lzReceive option: type 1 = 0x01, gas as uint128 (16 bytes)
-  const optionType = "01";
-  const gasHex = gasLimit.toString(16).padStart(32, "0");
-  const option = optionType + gasHex;
-  const optionLength = (option.length / 2).toString(16).padStart(4, "0");
-  return TYPE_3 + WORKER_ID + optionLength + option;
-}
+const ADAPTER_ABI = [
+  "function quoteSend((uint32 dstEid, bytes32 to, uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes composeMsg, bytes oftCmd) sendParam, bool payInLzToken) external view returns ((uint256 nativeFee, uint256 lzTokenFee) msgFee)",
+  "function send((uint32 dstEid, bytes32 to, uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes composeMsg, bytes oftCmd) sendParam, (uint256 nativeFee, uint256 lzTokenFee) fee, address refundAddress) external payable",
+];
 
 function addressToBytes32(address) {
   return ethers.zeroPadValue(address, 32);
 }
 
+function buildOptions(gasLimit) {
+  const gasHex = gasLimit.toString(16).padStart(32, "0");
+  const option = "01" + gasHex;
+  const optionLen = (option.length / 2).toString(16).padStart(4, "0");
+  return "0x0003" + "01" + optionLen + option;
+}
+
 async function main() {
   const [signer] = await ethers.getSigners();
 
-  const sepoliaAddress = process.env.SEPOLIA_OFT_ADDRESS;
-  const arbSepoliaAddress = process.env.ARB_SEPOLIA_OFT_ADDRESS;
+  const adapterAddress = process.env.SEPOLIA_ADAPTER_ADDRESS;
+  const arbOftAddress = process.env.ARB_SEPOLIA_OFT_ADDRESS;
 
-  if (!sepoliaAddress || !arbSepoliaAddress) {
-    throw new Error("Missing env vars! Set SEPOLIA_OFT_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS");
+  if (!adapterAddress || !arbOftAddress) {
+    throw new Error("Set SEPOLIA_ADAPTER_ADDRESS and ARB_SEPOLIA_OFT_ADDRESS in .env");
   }
 
   console.log("=".repeat(60));
-  console.log("  ZF Token — Cross-chain Bridge Test");
-  console.log("  Sepolia → Arbitrum Sepolia");
+  console.log("  ZF Token Bridge Test — Sepolia → Arbitrum Sepolia");
   console.log("=".repeat(60));
-  console.log(`Sender:            ${signer.address}`);
-  console.log(`Sepolia OFT:       ${sepoliaAddress}`);
-  console.log(`Arb Sepolia OFT:   ${arbSepoliaAddress}`);
+  console.log(`Signer:       ${signer.address}`);
+  console.log(`ZF Token:     ${ZF_TOKEN_ADDRESS}`);
+  console.log(`Adapter:      ${adapterAddress}`);
+  console.log(`Dest OFT:     ${arbOftAddress}`);
+  console.log(`Amount:       ${ethers.formatUnits(AMOUNT_TO_BRIDGE, 18)} ZF`);
   console.log("");
 
-  const zfToken = new ethers.Contract(sepoliaAddress, OFT_ABI, signer);
-  const decimals = 18;
-
-  // Amount to bridge: 1000 ZF tokens
-  const amountToBridge = ethers.parseUnits("1000", decimals);
-  const minAmount = ethers.parseUnits("999", decimals); // 0.1% slippage tolerance
+  const zfToken = new ethers.Contract(ZF_TOKEN_ADDRESS, ERC20_ABI, signer);
+  const adapter = new ethers.Contract(adapterAddress, ADAPTER_ABI, signer);
 
   // Check balance
   const balance = await zfToken.balanceOf(signer.address);
-  console.log(`ZF balance on Sepolia: ${ethers.formatUnits(balance, decimals)} ZF`);
+  console.log(`ZF balance: ${ethers.formatUnits(balance, 18)} ZF`);
 
-  if (balance < amountToBridge) {
-    throw new Error(`Insufficient ZF balance! Have ${ethers.formatUnits(balance, decimals)}, need 1000 ZF`);
+  if (balance < AMOUNT_TO_BRIDGE) {
+    throw new Error(`Insufficient ZF balance. Have ${ethers.formatUnits(balance, 18)}, need ${ethers.formatUnits(AMOUNT_TO_BRIDGE, 18)}`);
   }
 
-  // Build send parameters
+  // Step 1: Approve
+  const allowance = await zfToken.allowance(signer.address, adapterAddress);
+  if (allowance < AMOUNT_TO_BRIDGE) {
+    console.log("\nStep 1: Approving adapter to spend ZF tokens...");
+    const approveTx = await zfToken.approve(adapterAddress, AMOUNT_TO_BRIDGE);
+    console.log(`  Tx: ${approveTx.hash}`);
+    await approveTx.wait();
+    console.log("  ✅ Approved!");
+  } else {
+    console.log("\nStep 1: ✅ Already approved.");
+  }
+
+  // Step 2: Build send params
   const sendParam = {
     dstEid: EID_ARB_SEPOLIA,
-    to: addressToBytes32(signer.address), // Send to same address on destination chain
-    amountLD: amountToBridge,
-    minAmountLD: minAmount,
-    extraOptions: buildOptions(200000), // 200k gas for destination tx
+    to: addressToBytes32(signer.address),
+    amountLD: AMOUNT_TO_BRIDGE,
+    minAmountLD: AMOUNT_TO_BRIDGE * 99n / 100n,
+    extraOptions: buildOptions(200000n),
     composeMsg: "0x",
     oftCmd: "0x",
   };
 
-  console.log(`\nBridging ${ethers.formatUnits(amountToBridge, decimals)} ZF tokens...`);
-  console.log(`Destination EID: ${EID_ARB_SEPOLIA} (Arbitrum Sepolia)`);
-  console.log(`Recipient: ${signer.address}`);
+  // Step 3: Quote fee
+  console.log("\nStep 2: Getting bridge fee quote...");
+  const feeQuote = await adapter.quoteSend(sendParam, false);
+  console.log(`  Bridge fee: ${ethers.formatEther(feeQuote.nativeFee)} ETH`);
 
-  // Get fee quote
-  console.log("\nGetting fee quote...");
-  const feeQuote = await zfToken.quoteSend(sendParam, false);
-  console.log(`Bridge fee: ${ethers.formatEther(feeQuote.nativeFee)} ETH`);
-
-  // Send tokens cross-chain
-  console.log("\nSending cross-chain transaction...");
-  const tx = await zfToken.send(
+  // Step 4: Send
+  console.log("\nStep 3: Sending cross-chain transaction...");
+  const tx = await adapter.send(
     sendParam,
     { nativeFee: feeQuote.nativeFee, lzTokenFee: 0n },
-    signer.address, // refund address for excess fees
+    signer.address,
     { value: feeQuote.nativeFee }
   );
-
-  console.log(`\nTx sent: ${tx.hash}`);
-  console.log("Waiting for confirmation...");
-  const receipt = await tx.wait();
-  console.log(`✅ Transaction confirmed! Block: ${receipt.blockNumber}`);
+  console.log(`  Tx: ${tx.hash}`);
+  await tx.wait();
+  console.log("  ✅ Transaction confirmed!");
 
   console.log("\n=".repeat(60));
   console.log("  SUCCESS! Tokens are being bridged.");
   console.log("=".repeat(60));
-  console.log("");
-  console.log("Track your cross-chain message on LayerZero Scan:");
+  console.log(`\nTrack on LayerZero Scan:`);
   console.log(`  https://testnet.layerzeroscan.com/tx/${tx.hash}`);
-  console.log("");
-  console.log("The tokens should arrive on Arbitrum Sepolia within ~1-2 minutes.");
+  console.log("\nTokens should arrive on Arbitrum Sepolia within ~1-2 minutes.");
 }
 
 main()
