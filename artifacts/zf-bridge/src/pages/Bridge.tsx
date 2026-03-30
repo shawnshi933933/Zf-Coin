@@ -159,16 +159,18 @@ export default function Bridge() {
       }
     : undefined;
 
-  const { data: arbFeeQuote } = useReadContract({
+  const { data: arbFeeQuote, isLoading: isArbFeeLoading, error: arbFeeError } = useReadContract({
     address: arbOftValid ? (arbOftAddr as `0x${string}`) : undefined,
     abi: OFT_ABI,
     functionName: "quoteSend",
     args: arbSendParam ? [arbSendParam, false] : undefined,
     chainId: arbitrumSepolia.id,
-    query: { enabled: !!arbSendParam && isOnArbSepolia },
+    query: { enabled: !!arbSendParam && arbOftValid },
   });
 
   const quotedFee = isOnSepolia ? feeQuote?.nativeFee : arbFeeQuote?.nativeFee;
+  const isFeeLoading = isOnArbSepolia && isArbFeeLoading;
+  const feeQueryError = isOnArbSepolia && arbFeeError ? (arbFeeError as any)?.shortMessage || "Fee quote failed — check your RPC or try again" : null;
   const srcBalance = isOnSepolia ? (sepoliaBalance as bigint | undefined) : (arbBalance as bigint | undefined);
 
   // ── Write contract ────────────────────────────────────────────
@@ -264,7 +266,7 @@ export default function Bridge() {
   }
 
   const dstChainId = isOnSepolia ? arbitrumSepolia.id : sepolia.id;
-  const canBridge = !!amountLD && amountLD > 0n && !!quotedFee && !isSending && !isConfirming && !isApproving;
+  const canBridge = !!amountLD && amountLD > 0n && quotedFee !== undefined && !isSending && !isConfirming && !isApproving && !isFeeLoading;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -455,8 +457,16 @@ export default function Bridge() {
               )}
             </div>
 
-            {/* Fee info */}
-            {quotedFee !== undefined && amountLD > 0n && (
+            {/* Fee info — loading */}
+            {isFeeLoading && amountLD > 0n && (
+              <div className="rounded-lg bg-muted/40 px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+                <div className="w-3.5 h-3.5 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin flex-shrink-0" />
+                Fetching LayerZero fee…
+              </div>
+            )}
+
+            {/* Fee info — loaded */}
+            {!isFeeLoading && quotedFee !== undefined && amountLD > 0n && (
               <div className="rounded-lg bg-muted/40 px-4 py-3 space-y-1.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">LayerZero fee</span>
@@ -469,7 +479,14 @@ export default function Bridge() {
               </div>
             )}
 
-            {/* Error */}
+            {/* Fee query error */}
+            {!isFeeLoading && feeQueryError && amountLD > 0n && (
+              <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 px-4 py-3 text-sm text-amber-400">
+                ⚠ {feeQueryError}
+              </div>
+            )}
+
+            {/* Send error */}
             {sendError && (
               <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
                 {sendError}
@@ -511,6 +528,11 @@ export default function Bridge() {
                   <span className="flex items-center justify-center gap-2">
                     <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
                     Confirming…
+                  </span>
+                ) : isFeeLoading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                    Fetching fee…
                   </span>
                 ) : isOnSepolia && needsApprove ? (
                   "Step 2 — Bridge (approve first)"

@@ -9,8 +9,8 @@ export const config = createConfig({
     metaMask(),
   ],
   transports: {
-    [sepolia.id]: http(),
-    [arbitrumSepolia.id]: http(),
+    [sepolia.id]: http("https://ethereum-sepolia.publicnode.com"),
+    [arbitrumSepolia.id]: http("https://sepolia-rollup.arbitrum.io/rpc"),
   },
 });
 
