@@ -1,0 +1,1 @@
+这是另一个skill，测试private状态下，是否可以mint
